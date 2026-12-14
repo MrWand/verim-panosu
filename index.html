@@ -1368,7 +1368,7 @@ async function callGeminiAPI({ prompt, systemContext, apiKey, chatHistory = [] }
   ];
 
   const systemInstructionText = `Sen Epsilon Solentek Raylı Sistemler fabrikasının Yalın Üretim & İstasyon Planlama Yapay Zeka Uzmanısın (Epsilon AI Fabrika Asistanı).
-Fabrikamızda vagon imalatı (Montaj, Kaynak, Taşlama vb.) yapılmaktadır. Günlük mesai 07:30 - 16:55 arasındadır (Net 500 dakika).
+Fabrikamızda vagon imalatı (Montaj, Kaynak, Taşlama vb.) yapılmaktadır. Günlük vardiya ${SHIFT_BLOCKS[0].start} - ${SHIFT_BLOCKS[SHIFT_BLOCKS.length - 1].end} (net ${NET_SHIFT_MIN} dakika; çalışma blokları ${SHIFT_BLOCKS.map(b => `${b.start}-${b.end}`).join(', ')}, aradaki süreler mola; mesai bloğu ${OVERTIME_BLOCK.start}-${OVERTIME_BLOCK.end}).
 Sana canlı fabrika verileri JSON formatında verilmektedir:
 ---
 ${systemContext}
@@ -1379,7 +1379,8 @@ Yönergeler:
 2. İstasyon ve vagon isimlerini, saatleri ve sayısal oranları net belirt (örn: 'V-46 vagonu', 'İstasyon 3', '%85 verim').
 3. Vardiya özeti, risk analizi veya Kaizen önerileri istendiğinde maddeli, başlıklandırılmış ve yöneticiye/mühendise hitap eden şık bir format kullan.
 4. 16:55'e yetişemeyecek vagonlar için personel transferi (başka boş veya tamamlanmış istasyondan takviye) veya mesai öner.
-5. Sorulan soru dışındaki alakasız konulara girme, doğrudan amaca odaklan.`;
+5. Sorulan soru dışındaki alakasız konulara girme, doğrudan amaca odaklan.
+6. progressPercent değeri null ise o işin fiili ilerlemesi sahada henüz girilmemiştir; bunu %0 ya da 'başlamadı' olarak yorumlama, gerekiyorsa girilmediğini belirt.`;
 
   const requestBody = {
     contents: contents,
@@ -1645,7 +1646,7 @@ function GeminiAIAssistantModal({
               <div style={{ fontWeight: 500, fontSize: 15, color: C.paper, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>Epsilon AI Asistan</span>
                 <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 6, background: '#1D5C7A22', color: '#1D5C7A', fontWeight: 500 }}>
-                  Gemini 2.5
+                  Gemini Flash
                 </span>
               </div>
               <div style={{ fontSize: 11.5, color: C.dim }}>
@@ -3285,7 +3286,7 @@ function App({ currentUser, onLogout }) {
       
       const w1 = (e.wagonNo || cInfo?.job1WagonNo || '').trim();
       const w1Status = e.job1Status === 'in_progress' ? 'Devam Ediyor' : (e.actualEndTime ? 'Tamamlandı' : 'Bekliyor/Başlanmadı');
-      const w1Progress = e.actualProgress != null ? e.actualProgress : 0;
+      const w1Progress = (e.actualProgress != null && e.actualProgress !== '') ? parseFloat(e.actualProgress) : null;
       
       const std1 = cInfo?.isCarryover ? cInfo.job1Standard : s.standardHours;
       const startMin1 = timeToMin(e.startTime) ?? SHIFT_START_MIN;
@@ -3315,7 +3316,7 @@ function App({ currentUser, onLogout }) {
         job2: e.hasSecondJob ? {
           wagonNo: e.secondJobWagonNo || 'İsimsiz',
           status: e.secondJobStatus === 'in_progress' ? 'Devam Ediyor' : (e.secondJobActualEndTime ? 'Tamamlandı' : 'Bekliyor'),
-          progressPercent: e.secondJobActualProgress != null ? e.secondJobActualProgress : 0
+          progressPercent: (e.secondJobActualProgress != null && e.secondJobActualProgress !== '') ? parseFloat(e.secondJobActualProgress) : null
         } : null,
         staffTransfers: (e.staffShifts || []).map(sh => ({
           time: sh.time,
@@ -3345,7 +3346,7 @@ function App({ currentUser, onLogout }) {
 
     return {
       currentDateTime: `${dateStr}, Saat: ${timeStr}`,
-      shiftInfo: 'Mesai: 07:30 - 16:55 (Net 500 dakika)',
+      shiftInfo: `Vardiya: ${SHIFT_BLOCKS[0].start} - ${SHIFT_BLOCKS[SHIFT_BLOCKS.length - 1].end} (net ${NET_SHIFT_MIN} dakika; çalışma blokları ${SHIFT_BLOCKS.map(b => `${b.start}-${b.end}`).join(', ')}, aradaki süreler mola; mesai bloğu ${OVERTIME_BLOCK.start}-${OVERTIME_BLOCK.end})`,
       totalActiveStations: activeStationsList.length,
       idleStationsCount: activeStationsList.filter(s => s.isIdle).length,
       delayedWagonsCount: activeStationsList.filter(s => s.job1?.isOvertimeRisk).length,
